@@ -1,0 +1,36 @@
+#cloud-config
+autoinstall:
+  version: 1
+  locale: en_US.UTF-8
+  keyboard:
+    layout: us
+  network:
+    network:
+      version: 2
+      ethernets:
+        id0:
+          match:
+            driver: virtio*
+          dhcp4: true
+  storage:
+    layout:
+      name: lvm
+      sizing-policy: all
+  identity:
+    hostname: packer-build
+    username: admin
+    password: "$6$rounds=4096$randomsalt$hashedpassword"
+  ssh:
+    install-server: true
+    # Build only: Packer logs in with the build user's password. The seal
+    # script turns password login off and locks the user before shutdown.
+    allow-pw: true
+  packages:
+    - qemu-guest-agent
+    - openssh-server
+  late-commands:
+    - curtin in-target -- systemctl enable qemu-guest-agent
+    # Build only: lets Packer run its scripts with sudo. The shutdown command
+    # in the template deletes this file.
+    - echo 'admin ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/90-packer-build
+    - chmod 440 /target/etc/sudoers.d/90-packer-build

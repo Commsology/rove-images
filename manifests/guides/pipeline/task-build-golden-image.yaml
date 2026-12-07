@@ -1,0 +1,45 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: build-golden-image
+  namespace: golden-images
+spec:
+  params:
+    - name: image-name
+    - name: source-image-url
+    - name: disk-size
+  workspaces:
+    - name: output
+  steps:
+    - name: download-base
+      image: registry.redhat.io/ubi9/ubi-minimal:latest
+      script: |
+        #!/bin/bash
+        set -euo pipefail
+        curl -L -o $(workspaces.output.path)/base.qcow2 \
+          "$(params.source-image-url)"
+        echo "Downloaded base image"
+
+    - name: customise
+      image: registry.redhat.io/rhel9/guest-tools:latest
+      securityContext:
+        privileged: true
+      script: |
+        #!/bin/bash
+        set -euo pipefail
+
+        virt-customize -a $(workspaces.output.path)/base.qcow2 \
+          --install qemu-guest-agent,openssh-server,curl,vim \
+          --run-command 'systemctl enable qemu-guest-agent' \
+          --run-command 'systemctl enable ssh' \
+          --run-command 'sed -i "s/^#*PermitRootLogin.*/PermitRootLogin no/" /etc/ssh/sshd_config' \
+          --truncate /etc/machine-id \
+          --run-command 'cloud-init clean --logs'
+
+        # Sparsify to reduce image size
+        virt-sparsify --in-place $(workspaces.output.path)/base.qcow2
+
+        mv $(workspaces.output.path)/base.qcow2 \
+           $(workspaces.output.path)/$(params.image-name).qcow2
+
+        echo "Customisation complete"

@@ -1,0 +1,22 @@
+- cloudInitNoCloud:
+    userData: |
+      #cloud-config
+      autoinstall:
+        version: 1
+        locale: en_US.UTF-8
+        keyboard:
+          layout: us
+        storage:
+          layout:
+            name: lvm
+        identity:
+          hostname: golden-build
+          username: admin
+          password: "<password-hash>"
+        ssh:
+          install-server: true
+        packages:
+          - qemu-guest-agent
+        late-commands:
+          - curtin in-target -- systemctl enable qemu-guest-agent
+  name: cloudinit

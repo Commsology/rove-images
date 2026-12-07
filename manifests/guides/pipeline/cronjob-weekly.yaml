@@ -1,0 +1,36 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: golden-image-ubuntu-weekly
+  namespace: golden-images
+spec:
+  schedule: "0 4 * * 1"    # Monday 04:00 UTC
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: pipeline-sa
+          containers:
+            - name: trigger
+              image: registry.redhat.io/openshift-pipelines/pipelines-cli-tkn-rhel8:latest
+              command:
+                - tkn
+              args:
+                - pipeline
+                - start
+                - golden-image-ubuntu
+                - -s
+                - pipeline-sa
+                - -n
+                - golden-images
+                - -p
+                - image-name=ubuntu-2404-golden
+                - -p
+                - source-image-url=https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+                - -p
+                - registry-url=registry.example.com/golden/ubuntu-2404
+                - -w
+                - name=shared-data,claimName=pipeline-workspace
+                - -w
+                - name=registry-credentials,secret=registry-push-creds
+          restartPolicy: OnFailure

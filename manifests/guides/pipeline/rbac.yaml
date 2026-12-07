@@ -1,0 +1,101 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: golden-image-pipeline
+  namespace: golden-images
+rules:
+  # Create and manage DataVolumes
+  - apiGroups: ["cdi.kubevirt.io"]
+    resources: ["datavolumes", "datasources"]
+    verbs: ["get", "list", "create", "update", "patch", "delete"]
+  # Create and manage test VMs
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachines", "virtualmachineinstances"]
+    verbs: ["get", "list", "create", "update", "delete", "watch"]
+  # Manage PVCs for workspace and images
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list", "create", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: golden-image-pipeline
+  namespace: golden-images
+subjects:
+  - kind: ServiceAccount
+    name: pipeline-sa
+    namespace: golden-images
+roleRef:
+  kind: Role
+  name: golden-image-pipeline
+  apiGroup: rbac.authorization.k8s.io
+---
+# The event listener in git-trigger.yaml runs as its own service account, so
+# that the shared pipeline-sa holds no Tekton Triggers rights.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: golden-image-listener-sa
+  namespace: golden-images
+---
+# Rights the event listener needs: watch its own Tekton Triggers objects,
+# create the PipelineRun, and read the one GitHub webhook secret.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: golden-image-listener
+  namespace: golden-images
+rules:
+  - apiGroups: ["triggers.tekton.dev"]
+    resources: ["eventlisteners", "triggerbindings", "triggertemplates", "triggers", "interceptors"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["tekton.dev"]
+    resources: ["pipelineruns"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["github-webhook-secret"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: golden-image-listener
+  namespace: golden-images
+subjects:
+  - kind: ServiceAccount
+    name: golden-image-listener-sa
+    namespace: golden-images
+roleRef:
+  kind: Role
+  name: golden-image-listener
+  apiGroup: rbac.authorization.k8s.io
+---
+# The github and cel interceptors are cluster interceptors, which are
+# cluster-scoped objects, so reading them needs a cluster role. The trigger
+# uses no cluster trigger binding.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: golden-image-listener-interceptors
+rules:
+  - apiGroups: ["triggers.tekton.dev"]
+    resources: ["clusterinterceptors"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: golden-image-listener-interceptors-golden-images
+subjects:
+  - kind: ServiceAccount
+    name: golden-image-listener-sa
+    namespace: golden-images
+roleRef:
+  kind: ClusterRole
+  name: golden-image-listener-interceptors
+  apiGroup: rbac.authorization.k8s.io

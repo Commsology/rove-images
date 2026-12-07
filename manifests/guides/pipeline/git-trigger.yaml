@@ -1,0 +1,73 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: golden-image-listener
+  namespace: golden-images
+spec:
+  serviceAccountName: golden-image-listener-sa
+  triggers:
+    - name: on-push
+      interceptors:
+        - ref:
+            name: github
+          params:
+            - name: secretRef
+              value:
+                secretName: github-webhook-secret
+                secretKey: token
+            - name: eventTypes
+              value: ["push"]
+        - ref:
+            name: cel
+          params:
+            - name: filter
+              value: "body.ref == 'refs/heads/main'"
+      bindings:
+        - ref: golden-image-binding
+      template:
+        ref: golden-image-trigger-template
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: golden-image-binding
+  namespace: golden-images
+spec:
+  params:
+    - name: git-revision
+      value: $(body.after)
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: golden-image-trigger-template
+  namespace: golden-images
+spec:
+  params:
+    - name: git-revision
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: golden-image-ubuntu-
+      spec:
+        pipelineRef:
+          name: golden-image-ubuntu
+        taskRunTemplate:
+          serviceAccountName: pipeline-sa
+        params:
+          - name: image-name
+            value: ubuntu-2404-golden
+          - name: registry-url
+            value: registry.example.com/golden/ubuntu-2404
+        workspaces:
+          - name: shared-data
+            volumeClaimTemplate:
+              spec:
+                accessModes: ["ReadWriteOnce"]
+                resources:
+                  requests:
+                    storage: 50Gi
+          - name: registry-credentials
+            secret:
+              secretName: registry-push-creds

@@ -1,0 +1,12 @@
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataVolume
+metadata:
+  name: win2022-golden-root
+  namespace: golden-images
+spec:
+  source:
+    blank: {}
+  storage:
+    resources:
+      requests:
+        storage: 60Gi

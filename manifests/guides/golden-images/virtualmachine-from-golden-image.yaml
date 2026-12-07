@@ -1,0 +1,33 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: webserver-01
+spec:
+  instancetype:
+    name: u1.medium
+  preference:
+    name: rhel.9
+  dataVolumeTemplates:
+    - metadata:
+        name: webserver-01-root
+      spec:
+        sourceRef:
+          kind: DataSource
+          name: rhel9-golden
+        storage:
+          resources:
+            requests:
+              storage: 30Gi
+  template:
+    spec:
+      volumes:
+        - dataVolume:
+            name: webserver-01-root
+          name: rootdisk
+        - cloudInitNoCloud:
+            userData: |
+              #cloud-config
+              hostname: webserver-01
+              ssh_authorized_keys:
+                - ssh-rsa AAAA...
+          name: cloudinit

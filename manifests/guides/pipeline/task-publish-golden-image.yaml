@@ -1,0 +1,53 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: publish-golden-image
+  namespace: golden-images
+spec:
+  params:
+    - name: image-name
+    - name: registry-url
+  results:
+    - name: image-digest
+      description: Digest (sha256:...) of the image pushed to the registry
+  workspaces:
+    - name: data
+    - name: registry-credentials
+  steps:
+    - name: build-and-push
+      image: quay.io/buildah/stable:latest
+      securityContext:
+        privileged: true
+      script: |
+        #!/bin/bash
+        set -euo pipefail
+
+        WORK="$(workspaces.data.path)"
+        REGISTRY="$(params.registry-url)"
+        DATE_TAG=$(date +%Y.%m.%d)
+        SHORT_SHA=$(head -c 8 /proc/sys/kernel/random/uuid | tr -d '-')
+
+        # Create a minimal Containerfile
+        cat > "$WORK/Containerfile" <<EOF
+        FROM scratch
+        ADD --chown=107:107 $(params.image-name).qcow2 /disk/
+        EOF
+
+        # Build
+        buildah bud -t "$REGISTRY:$DATE_TAG" \
+          -t "$REGISTRY:latest" \
+          -t "$REGISTRY:$SHORT_SHA" \
+          -f "$WORK/Containerfile" "$WORK"
+
+        # Push all tags; the first push records the image digest
+        AUTHFILE="$(workspaces.registry-credentials.path)/.dockerconfigjson"
+
+        buildah push --authfile "$AUTHFILE" \
+          --digestfile "$WORK/image-digest" "$REGISTRY:$DATE_TAG"
+        buildah push --authfile "$AUTHFILE" "$REGISTRY:latest"
+        buildah push --authfile "$AUTHFILE" "$REGISTRY:$SHORT_SHA"
+
+        # Emit the digest as the task result, without a trailing newline
+        tr -d '\n' < "$WORK/image-digest" > "$(results.image-digest.path)"
+
+        echo "Published: $REGISTRY@$(cat "$(results.image-digest.path)") ($DATE_TAG, latest, $SHORT_SHA)"

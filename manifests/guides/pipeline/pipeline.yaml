@@ -1,0 +1,84 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: golden-image-ubuntu
+  namespace: golden-images
+spec:
+  params:
+    - name: image-name
+      type: string
+      default: "ubuntu-2404-golden"
+    - name: source-image-url
+      type: string
+      default: "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+    - name: registry-url
+      type: string
+      default: "registry.example.com/golden/ubuntu-2404"
+    - name: disk-size
+      type: string
+      default: "30Gi"
+    - name: uploadproxy-url
+      type: string
+      default: "https://cdi-uploadproxy-openshift-cnv.apps.cluster.example.com"
+  workspaces:
+    - name: shared-data
+    - name: registry-credentials
+  tasks:
+    - name: build-image
+      taskRef:
+        name: build-golden-image
+      params:
+        - name: image-name
+          value: $(params.image-name)
+        - name: source-image-url
+          value: $(params.source-image-url)
+        - name: disk-size
+          value: $(params.disk-size)
+      workspaces:
+        - name: output
+          workspace: shared-data
+
+    - name: test-image
+      taskRef:
+        name: test-golden-image
+      params:
+        - name: image-name
+          value: $(params.image-name)
+        - name: uploadproxy-url
+          value: $(params.uploadproxy-url)
+      workspaces:
+        - name: data
+          workspace: shared-data
+      runAfter:
+        - build-image
+
+    - name: publish-image
+      taskRef:
+        name: publish-golden-image
+      params:
+        - name: image-name
+          value: $(params.image-name)
+        - name: registry-url
+          value: $(params.registry-url)
+      workspaces:
+        - name: data
+          workspace: shared-data
+        - name: registry-credentials
+          workspace: registry-credentials
+      runAfter:
+        - test-image
+
+    - name: update-datasource
+      taskRef:
+        name: update-datasource
+      params:
+        - name: image-name
+          value: $(params.image-name)
+        - name: registry-url
+          value: $(params.registry-url)
+        - name: disk-size
+          value: $(params.disk-size)
+        - name: image-digest
+          value: $(tasks.publish-image.results.image-digest)
+      runAfter:
+        - publish-image

@@ -1,0 +1,47 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: win2022-build
+  namespace: golden-images
+spec:
+  running: true
+  template:
+    spec:
+      domain:
+        cpu:
+          cores: 4
+        memory:
+          guest: 8Gi
+        devices:
+          disks:
+            - name: rootdisk
+              disk:
+                bus: virtio
+            - name: iso
+              cdrom:
+                bus: sata
+            - name: virtio-drivers
+              cdrom:
+                bus: sata
+          interfaces:
+            - name: default
+              masquerade: {}
+        features:
+          hyperv:
+            spinlocks:
+              spinlocks: 8191
+            relaxed: {}
+            vapic: {}
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: rootdisk
+          dataVolume:
+            name: win2022-golden-root
+        - name: iso
+          dataVolume:
+            name: win2022-iso
+        - name: virtio-drivers
+          containerDisk:
+            image: registry.redhat.io/container-native-virtualization/virtio-win-rhel9:latest

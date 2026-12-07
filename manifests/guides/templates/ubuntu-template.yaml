@@ -1,0 +1,55 @@
+apiVersion: template.openshift.io/v1
+kind: Template
+metadata:
+  name: ubuntu-2404-golden
+  namespace: golden-images
+  labels:
+    os.template.kubevirt.io/ubuntu: "true"
+    workload.template.kubevirt.io/server: "true"
+  annotations:
+    description: "Ubuntu 24.04 golden image — org standard build"
+objects:
+  - apiVersion: kubevirt.io/v1
+    kind: VirtualMachine
+    metadata:
+      name: "${NAME}"
+    spec:
+      running: false
+      instancetype:
+        name: u1.medium
+      preference:
+        name: ubuntu
+      dataVolumeTemplates:
+        - metadata:
+            name: "${NAME}-root"
+          spec:
+            sourceRef:
+              kind: DataSource
+              name: ubuntu-2404-golden
+              namespace: golden-images
+            storage:
+              resources:
+                requests:
+                  storage: "${DISK_SIZE}"
+      template:
+        spec:
+          volumes:
+            - dataVolume:
+                name: "${NAME}-root"
+              name: rootdisk
+            - cloudInitNoCloud:
+                userData: |
+                  #cloud-config
+                  hostname: ${NAME}
+                  packages:
+                    - qemu-guest-agent
+                  runcmd:
+                    - systemctl enable --now qemu-guest-agent
+              name: cloudinit
+parameters:
+  - name: NAME
+    description: VM name
+    required: true
+  - name: DISK_SIZE
+    description: Root disk size
+    value: "30Gi"

@@ -1,0 +1,2 @@
+FROM scratch
+ADD --chown=107:107 ubuntu-2404-golden.qcow2 /disk/

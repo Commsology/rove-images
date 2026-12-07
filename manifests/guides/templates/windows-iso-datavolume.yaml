@@ -1,0 +1,14 @@
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataVolume
+metadata:
+  name: win2022-iso
+  namespace: golden-images
+spec:
+  source:
+    http:
+      url: "https://your-repo.example.com/isos/windows-server-2022.iso"
+  storage:
+    resources:
+      requests:
+        storage: 6Gi
+  contentType: archive

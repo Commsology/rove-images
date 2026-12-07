@@ -1,0 +1,17 @@
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataImportCron
+metadata:
+  name: ubuntu-2404-updates
+  namespace: golden-images
+spec:
+  schedule: "0 4 * * 1"
+  managedDataSource: ubuntu-2404-golden
+  template:
+    spec:
+      source:
+        http:
+          url: "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+      storage:
+        resources:
+          requests:
+            storage: 30Gi

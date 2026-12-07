@@ -1,0 +1,78 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: windows-installer
+  namespace: windows-image-build
+spec:
+  running: true
+  template:
+    metadata:
+      labels:
+        kubevirt.io/vm: windows-installer
+    spec:
+      domain:
+        cpu:
+          cores: 4
+        resources:
+          requests:
+            memory: 8Gi
+        clock:
+          utc: {}
+          timer:
+            hpet:
+              present: false
+            hyperv: {}
+            pit:
+              tickPolicy: delay
+            rtc:
+              tickPolicy: catchup
+        features:
+          acpi: {}
+          apic: {}
+          hyperv:
+            spinlocks:
+              spinlocks: 8191
+            vapic: {}
+            relaxed: {}
+        devices:
+          disks:
+            - name: rootdisk
+              disk:
+                bus: virtio
+              bootOrder: 2
+            - name: windows-iso
+              cdrom:
+                bus: sata
+              bootOrder: 1
+            - name: virtio-drivers
+              cdrom:
+                bus: sata
+          interfaces:
+            - name: default
+              masquerade: {}
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: rootdisk
+          dataVolume:
+            name: windows-root-disk
+        - name: windows-iso
+          dataVolume:
+            name: windows-server-2022-iso
+        - name: virtio-drivers
+          dataVolume:
+            name: virtio-win-iso
+  dataVolumeTemplates:
+    - metadata:
+        name: windows-root-disk
+      spec:
+        storage:
+          storageClassName: ocs-storagecluster-ceph-rbd-virtualization
+          accessModes:
+            - ReadWriteMany
+          resources:
+            requests:
+              storage: 60Gi
+        source:
+          blank: {}

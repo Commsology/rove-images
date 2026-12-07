@@ -1,0 +1,35 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: stateless-worker-01
+  namespace: workloads
+spec:
+  running: true
+  instancetype:
+    name: u1.medium
+  preference:
+    name: ubuntu
+  template:
+    spec:
+      volumes:
+        - containerDisk:
+            image: registry.example.com/golden/ubuntu-2404:latest
+          name: rootdisk
+        - cloudInitNoCloud:
+            userData: |
+              #cloud-config
+              hostname: worker-01
+              packages:
+                - qemu-guest-agent
+              runcmd:
+                - systemctl enable --now qemu-guest-agent
+          name: cloudinit
+      domain:
+        devices:
+          disks:
+            - name: rootdisk
+              disk:
+                bus: virtio
+            - name: cloudinit
+              disk:
+                bus: virtio

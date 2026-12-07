@@ -1,0 +1,12 @@
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataVolume
+metadata:
+  name: rhel9-golden
+spec:
+  source:
+    http:
+      url: "https://image-repo.example.com/rhel9-base.qcow2"
+  storage:
+    resources:
+      requests:
+        storage: 30Gi

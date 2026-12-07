@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: monthly-windows-image-build
+  namespace: windows-image-build
+spec:
+  schedule: "0 2 1 * *"  # 2 AM on the 1st of each month
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: windows-image-pipeline
+          containers:
+            - name: trigger
+              image: registry.redhat.io/openshift-pipelines/pipelines-cli-tkn-rhel8:latest
+              command:
+                - tkn
+              args:
+                - pipeline
+                - start
+                - windows-image-builder-uefi
+                - --param=windowsIsoUrl=https://go.microsoft.com/fwlink/p/?LinkID=2195280&clcid=0x409&culture=en-us&country=US
+                - --param=virtioIsoUrl=https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso
+                - --namespace=windows-image-build
+                - --serviceaccount=windows-image-pipeline
+          restartPolicy: Never

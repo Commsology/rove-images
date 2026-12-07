@@ -1,0 +1,39 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: ubuntu-2404-build
+  namespace: golden-images
+spec:
+  running: true
+  instancetype:
+    name: u1.medium
+  preference:
+    name: ubuntu
+  dataVolumeTemplates:
+    - metadata:
+        name: ubuntu-2404-build-root
+      spec:
+        sourceRef:
+          kind: DataSource
+          name: ubuntu-2404-golden
+        storage:
+          resources:
+            requests:
+              storage: 30Gi
+  template:
+    spec:
+      volumes:
+        - dataVolume:
+            name: ubuntu-2404-build-root
+          name: rootdisk
+        - cloudInitNoCloud:
+            userData: |
+              #cloud-config
+              hostname: golden-build
+              package_update: true
+              packages:
+                - qemu-guest-agent
+                - openssh-server
+              runcmd:
+                - systemctl enable --now qemu-guest-agent
+          name: cloudinit

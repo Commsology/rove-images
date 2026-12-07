@@ -1,0 +1,67 @@
+apiVersion: template.openshift.io/v1
+kind: Template
+metadata:
+  name: win2022-golden
+  namespace: golden-images
+  labels:
+    os.template.kubevirt.io/win2k22: "true"
+    workload.template.kubevirt.io/server: "true"
+  annotations:
+    description: "Windows Server 2022 golden image — org standard build"
+objects:
+  - apiVersion: kubevirt.io/v1
+    kind: VirtualMachine
+    metadata:
+      name: "${NAME}"
+    spec:
+      running: false
+      instancetype:
+        name: u1.large
+      preference:
+        name: windows.2k22
+      dataVolumeTemplates:
+        - metadata:
+            name: "${NAME}-root"
+          spec:
+            sourceRef:
+              kind: DataSource
+              name: win2022-golden
+              namespace: golden-images
+            storage:
+              resources:
+                requests:
+                  storage: "${DISK_SIZE}"
+      template:
+        spec:
+          domain:
+            features:
+              hyperv:
+                spinlocks:
+                  spinlocks: 8191
+                relaxed: {}
+                vapic: {}
+                synic: {}
+                synictimer:
+                  direct: {}
+                frequencies: {}
+                reenlightenment: {}
+                tlbflush: {}
+                ipi: {}
+          volumes:
+            - dataVolume:
+                name: "${NAME}-root"
+              name: rootdisk
+            - sysprep:
+                configMap:
+                  name: "${SYSPREP_CONFIG}"
+              name: sysprep
+parameters:
+  - name: NAME
+    description: VM name
+    required: true
+  - name: DISK_SIZE
+    description: Root disk size
+    value: "60Gi"
+  - name: SYSPREP_CONFIG
+    description: ConfigMap containing unattend.xml for Windows customisation
+    value: "win2022-default-sysprep"

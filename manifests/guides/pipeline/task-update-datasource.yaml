@@ -1,0 +1,60 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: update-datasource
+  namespace: golden-images
+spec:
+  params:
+    - name: image-name
+    - name: registry-url
+    - name: disk-size
+    - name: image-digest
+      description: Digest (sha256:...) of the tested and published image
+  steps:
+    - name: update
+      image: bitnami/kubectl:latest
+      script: |
+        #!/bin/bash
+        set -euo pipefail
+
+        NAMESPACE="golden-images"
+        DV_NAME="$(params.image-name)"
+        REGISTRY="$(params.registry-url)"
+
+        # Import the published image by digest, so the data source holds exactly the image that was tested
+        cat <<EOF | kubectl apply -f -
+        apiVersion: cdi.kubevirt.io/v1beta1
+        kind: DataVolume
+        metadata:
+          name: $DV_NAME
+          namespace: $NAMESPACE
+        spec:
+          source:
+            registry:
+              url: "docker://$REGISTRY@$(params.image-digest)"
+          storage:
+            resources:
+              requests:
+                storage: $(params.disk-size)
+        EOF
+
+        # Wait for import to complete
+        echo "Waiting for DataVolume import..."
+        kubectl wait --for=jsonpath='{.status.phase}'=Succeeded \
+          dv/$DV_NAME -n $NAMESPACE --timeout=600s
+
+        # Create or update the DataSource
+        cat <<EOF | kubectl apply -f -
+        apiVersion: cdi.kubevirt.io/v1beta1
+        kind: DataSource
+        metadata:
+          name: $DV_NAME
+          namespace: $NAMESPACE
+        spec:
+          source:
+            pvc:
+              name: $DV_NAME
+              namespace: $NAMESPACE
+        EOF
+
+        echo "DataSource $DV_NAME updated — new VMs will use image $(params.image-digest)"

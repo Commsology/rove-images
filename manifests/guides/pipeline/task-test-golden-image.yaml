@@ -1,0 +1,125 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: test-golden-image
+  namespace: golden-images
+spec:
+  params:
+    - name: image-name
+    - name: uploadproxy-url
+      description: Route of the CDI upload proxy, for example https://cdi-uploadproxy-openshift-cnv.apps.<cluster-domain>
+  workspaces:
+    - name: data
+  volumes:
+    - name: upload-ca
+      configMap:
+        name: golden-image-upload-ca
+  steps:
+    - name: upload-test-image
+      image: registry.redhat.io/container-native-virtualization/virtctl-rhel9:latest
+      env:
+        # Trust the cluster CA that signs the upload proxy route.
+        - name: SSL_CERT_FILE
+          value: /etc/upload-ca/ca-bundle.crt
+      volumeMounts:
+        - name: upload-ca
+          mountPath: /etc/upload-ca
+          readOnly: true
+      script: |
+        #!/bin/bash
+        set -euo pipefail
+
+        IMAGE_PATH="$(workspaces.data.path)/$(params.image-name).qcow2"
+        DV_NAME="$(params.image-name)-test"
+
+        # Upload the image as a DataVolume
+        virtctl image-upload dv "$DV_NAME" \
+          --size=30Gi \
+          --image-path="$IMAGE_PATH" \
+          --uploadproxy-url="$(params.uploadproxy-url)" \
+          --namespace=golden-images
+
+        echo "Test image uploaded as DV: $DV_NAME"
+
+    - name: boot-and-validate
+      image: bitnami/kubectl:latest
+      script: |
+        #!/bin/bash
+        set -euo pipefail
+
+        VM_NAME="$(params.image-name)-test-vm"
+        NAMESPACE="golden-images"
+
+        # Create a test VM
+        cat <<EOF | kubectl apply -f -
+        apiVersion: kubevirt.io/v1
+        kind: VirtualMachine
+        metadata:
+          name: $VM_NAME
+          namespace: $NAMESPACE
+        spec:
+          running: true
+          template:
+            spec:
+              domain:
+                cpu:
+                  cores: 2
+                memory:
+                  guest: 2Gi
+                devices:
+                  disks:
+                    - name: rootdisk
+                      disk:
+                        bus: virtio
+              volumes:
+                - name: rootdisk
+                  dataVolume:
+                    name: $(params.image-name)-test
+        EOF
+
+        # Wait for the VM to be ready
+        echo "Waiting for VM to start..."
+        kubectl wait --for=condition=Ready vmi/$VM_NAME \
+          -n $NAMESPACE --timeout=300s
+
+        # Wait for guest agent to report in
+        echo "Waiting for guest agent..."
+        for i in $(seq 1 30); do
+          GA_STATUS=$(kubectl get vmi $VM_NAME -n $NAMESPACE \
+            -o jsonpath='{.status.conditions[?(@.type=="AgentConnected")].status}' 2>/dev/null)
+          if [ "$GA_STATUS" = "True" ]; then
+            echo "Guest agent connected"
+            break
+          fi
+          if [ "$i" -eq 30 ]; then
+            echo "ERROR: Guest agent did not connect within timeout"
+            exit 1
+          fi
+          sleep 10
+        done
+
+        # Verify guest OS info is reported
+        OS_INFO=$(kubectl get vmi $VM_NAME -n $NAMESPACE \
+          -o jsonpath='{.status.guestOSInfo.id}')
+        echo "Guest OS: $OS_INFO"
+
+        if [ -z "$OS_INFO" ]; then
+          echo "WARNING: Guest OS info not reported"
+        fi
+
+        echo "Validation passed"
+
+    - name: cleanup-test
+      image: bitnami/kubectl:latest
+      script: |
+        #!/bin/bash
+        set -euo pipefail
+
+        VM_NAME="$(params.image-name)-test-vm"
+        NAMESPACE="golden-images"
+
+        # Delete the test VM and its DV
+        kubectl delete vm $VM_NAME -n $NAMESPACE --wait=true
+        kubectl delete dv $(params.image-name)-test -n $NAMESPACE --wait=true
+
+        echo "Test resources cleaned up"

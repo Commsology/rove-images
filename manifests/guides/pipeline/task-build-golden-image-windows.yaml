@@ -1,0 +1,37 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: build-golden-image-windows
+  namespace: golden-images
+spec:
+  params:
+    - name: image-name
+    - name: packer-repo
+      default: "https://git.example.com/infra/golden-images.git"
+    - name: packer-dir
+      default: "windows-2022"
+  workspaces:
+    - name: output
+  steps:
+    - name: clone-packer-source
+      image: alpine/git:latest
+      script: |
+        #!/bin/sh
+        git clone $(params.packer-repo) /workspace/source
+
+    - name: packer-build
+      image: hashicorp/packer:latest
+      workingDir: /workspace/source/$(params.packer-dir)
+      securityContext:
+        privileged: true    # Required for KVM access
+      script: |
+        #!/bin/sh
+        set -euo pipefail
+        packer init .
+        packer build -var "vm_name=$(params.image-name).qcow2" .
+        cp output-*/$(params.image-name).qcow2 $(workspaces.output.path)/
+        echo "Packer build complete"
+      resources:
+        requests:
+          memory: 10Gi      # Windows builds need more memory
+          cpu: 4
