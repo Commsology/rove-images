@@ -17,4 +17,6 @@ The diagram shows what the tutorials build. Callout 1 is the Packer build on pag
 | 7 | [Build a BIOS Windows golden image with Tekton pipelines](windows/windows-image-pipeline.md) | The same image from a pipeline, BIOS firmware |
 | 8 | [Build a UEFI Windows golden image with Tekton pipelines](windows/windows-image-pipeline-uefi.md) | The same image from a pipeline, UEFI firmware |
 
+Pages 1 to 5 use Fedora 41. They were written in April 2026, reworded in December 2026, and are kept as a dated record. They are not updated to newer Fedora releases.
+
 Pages 2 to 5 are a series and go in order. Pages 6 to 8 build the same Windows image three ways. If a Windows build fails, see [Troubleshoot Windows golden image builds on ROKS](windows/windows-image-troubleshooting.md).

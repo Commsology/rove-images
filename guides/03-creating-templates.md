@@ -57,11 +57,11 @@ To keep the image current, [ubuntu-dataimportcron.yaml](#f-manifests-guides-temp
 
 Boot an installer from an ISO, install the OS, configure it and seal it. This is the familiar VMware workflow, and the route for Windows.
 
-1. Import or upload the ISO. [windows-iso-datavolume.yaml](#f-manifests-guides-templates-windows-iso-datavolume-yaml) imports a Windows Server 2022 ISO over HTTP (`contentType: archive`, 6 GiB). To upload a local file instead, use `virtctl image-upload`:
+1. Import or upload the ISO. [windows-iso-datavolume.yaml](#f-manifests-guides-templates-windows-iso-datavolume-yaml) imports a Windows Server 2022 ISO over HTTP into a 6 GiB PVC. To upload a local file instead, use `virtctl image-upload`:
 
    ```bash
    virtctl image-upload dv ubuntu-2404-iso \
-     --size=2Gi \
+     --size=4Gi \
      --image-path=./ubuntu-24.04-live-server-amd64.iso \
      --uploadproxy-url=https://cdi-uploadproxy-openshift-cnv.apps.cluster.example.com \
      --namespace=golden-images
@@ -69,7 +69,7 @@ Boot an installer from an ISO, install the OS, configure it and seal it. This is
 
    `virtctl` verifies the certificate of the upload proxy route. If it does not trust the certificate, set `SSL_CERT_FILE` to the cluster's ingress certificate authority bundle, as [Build golden images with Tekton pipelines](05-pipeline-image-builds.md) shows in step 3.
 
-2. Create an empty boot disk with [windows-blank-root-datavolume.yaml](#f-manifests-guides-templates-windows-blank-root-datavolume-yaml), a blank 60 GiB DataVolume.
+2. Create an empty boot disk with [windows-blank-root-datavolume.yaml](#f-manifests-guides-templates-windows-blank-root-datavolume-yaml), a blank 60 GiB DataVolume. The Ubuntu installer VM needs a blank DataVolume too, named `ubuntu-2404-golden-root`: copy this file, change the name and apply the copy.
 3. Boot the installer VM. For Windows use [windows-build-vm.yaml](#f-manifests-guides-templates-windows-build-vm-yaml): 4 cores, 8 GiB, the blank disk, the ISO and a `virtio-win` container disk as a second CD-ROM, plus Hyper-V enlightenments. For Ubuntu use [ubuntu-iso-build-vm.yaml](#f-manifests-guides-templates-ubuntu-iso-build-vm-yaml).
 4. Open the console: `virtctl vnc win2022-build -n golden-images` for a graphical console, which Windows needs, or `virtctl console win2022-build -n golden-images` for serial. The OpenShift console also has a VNC console under **Virtualization > VirtualMachines**.
 5. Install the OS. During Windows Setup the disk list is empty until you load the storage driver. Select **Load driver**, browse the VirtIO CD-ROM to `viostor\2k22\amd64` for the storage driver, then `NetKVM\2k22\amd64` for the network driver.
@@ -118,18 +118,7 @@ virt-customize -a noble-server-cloudimg-amd64.img \
   --run-command 'cloud-init clean --logs'
 ```
 
-`virt-builder` downloads a base image and customises it in one step:
-
-```bash
-virt-builder ubuntu-24.04 \
-  --size 30G \
-  --format qcow2 \
-  --output ubuntu-2404-golden.qcow2 \
-  --install qemu-guest-agent,openssh-server \
-  --run-command 'systemctl enable qemu-guest-agent' \
-  --truncate /etc/machine-id \
-  --run-command 'cloud-init clean --logs'
-```
+`virt-builder` builds from its own list of base images instead of a file you download. That list has no Ubuntu 24.04 image, so use `virt-customize` for it.
 
 libguestfs has limited Windows support. It can inject files and edit the registry, but it cannot run PowerShell or install MSIs, so use it on Windows only to copy files, for example `virt-customize -a win2022-golden.qcow2 --copy-in ./unattend.xml:/Windows/Panther/`.
 
@@ -261,7 +250,7 @@ metadata:
   name: ubuntu-2404-build
   namespace: golden-images
 spec:
-  running: true
+  runStrategy: RerunOnFailure
   instancetype:
     name: u1.medium
   preference:
@@ -270,9 +259,10 @@ spec:
     - metadata:
         name: ubuntu-2404-build-root
       spec:
-        sourceRef:
-          kind: DataSource
-          name: ubuntu-2404-golden
+        source:
+          pvc:
+            name: ubuntu-2404-golden
+            namespace: golden-images
         storage:
           resources:
             requests:
@@ -358,7 +348,6 @@ spec:
     resources:
       requests:
         storage: 6Gi
-  contentType: archive
 ```
 
 <a id="f-manifests-guides-templates-windows-blank-root-datavolume-yaml"></a>
@@ -393,7 +382,7 @@ metadata:
   name: win2022-build
   namespace: golden-images
 spec:
-  running: true
+  runStrategy: RerunOnFailure
   template:
     spec:
       domain:
@@ -448,7 +437,7 @@ metadata:
   name: ubuntu-2404-build
   namespace: golden-images
 spec:
-  running: true
+  runStrategy: RerunOnFailure
   template:
     spec:
       domain:

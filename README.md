@@ -6,7 +6,7 @@ This is not an IBM product. It is not supported by IBM or by Red Hat.
 
 ## Status
 
-The guides and tutorials were written and run on one lab cluster running OpenShift 4.x on IBM Cloud. The example files are teaching examples, not a supported product. Check each file against your own cluster before you use it, and replace every example password and address.
+As of 28 December 2026: the material was first written in April 2026 against one lab cluster on IBM Cloud. The pages and several example files were rewritten in December 2026 and have not been run on a cluster since. The Windows pipelines were tested end to end in April 2026, before that rewrite. There is no run record for the other pages. The Fedora 41 tutorials are kept as a dated record and are not updated. The example files are teaching examples, not a supported product. Check each file against your own cluster before you use it, and replace every example password and address.
 
 ## What is not here
 

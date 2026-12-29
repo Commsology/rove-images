@@ -184,7 +184,7 @@ List the migrations and plans, and look at the status of each VM.
 ```bash
 oc get migrations -n openshift-mtv
 oc get plans -n openshift-mtv -o yaml
-oc get vmimports -n golden-images
+oc get vm,pvc -n golden-images
 ```
 
 The OpenShift console also shows a step-by-step progress view for each VM under the plan. Check that the target `VirtualMachine` exists in `golden-images` and that its PVCs are bound. A VM phase of `Completed` is not enough on its own, because a VM phase read `Completed` while the conversion pod was in `Error`.

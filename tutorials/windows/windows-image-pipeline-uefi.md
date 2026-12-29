@@ -61,7 +61,7 @@ The pipeline has two modes. In semi-automated mode, the pipeline pauses after it
 | Task | What it does |
 |---|---|
 | `upload-windows-iso`, `upload-virtio-iso`, `create-root-disk` | Run in parallel. Create the DataVolumes for the two ISOs and for a blank root disk. The ISO tasks skip the download when the DataVolume already exists and is `Ready`, so the ISOs are cached between runs |
-| `create-installer-vm` | Creates the VM `windows-installer` in UEFI mode, with Secure Boot off. It boots the Windows ISO first, with the VirtIO ISO, the root disk and the answer file as further devices | |
+| `create-installer-vm` | Creates the VM `windows-installer` in UEFI mode, with Secure Boot off. It boots the Windows ISO first, with the VirtIO ISO, the root disk and the answer file as further devices |
 | `trigger-cd-boot` | UEFI only. Waits for the VMI to run, then sends key presses to the VM through the virt-launcher pod so that the Windows ISO boots |
 | `wait-for-vm-shutdown` | Polls until the VM has shut down after the install and Sysprep. Its timeout is 4 hours |
 | `clone-to-catalog` | Clones the root disk to the catalog namespace and creates or updates a DataSource |

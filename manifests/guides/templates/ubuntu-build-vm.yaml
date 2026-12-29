@@ -4,7 +4,7 @@ metadata:
   name: ubuntu-2404-build
   namespace: golden-images
 spec:
-  running: true
+  runStrategy: RerunOnFailure
   instancetype:
     name: u1.medium
   preference:
@@ -13,9 +13,10 @@ spec:
     - metadata:
         name: ubuntu-2404-build-root
       spec:
-        sourceRef:
-          kind: DataSource
-          name: ubuntu-2404-golden
+        source:
+          pvc:
+            name: ubuntu-2404-golden
+            namespace: golden-images
         storage:
           resources:
             requests:

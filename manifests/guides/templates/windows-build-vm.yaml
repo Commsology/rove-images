@@ -4,7 +4,7 @@ metadata:
   name: win2022-build
   namespace: golden-images
 spec:
-  running: true
+  runStrategy: RerunOnFailure
   template:
     spec:
       domain:

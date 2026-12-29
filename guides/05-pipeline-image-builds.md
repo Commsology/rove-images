@@ -42,7 +42,8 @@ The pipeline's service account needs permission to create data volumes and test 
 
 - all of `get`, `list`, `create`, `update`, `patch` and `delete` on `datavolumes` and `datasources` in `cdi.kubevirt.io`;
 - `get`, `list`, `create`, `update`, `delete` and `watch` on `virtualmachines` and `virtualmachineinstances`;
-- `get`, `list`, `create` and `delete` on persistent volume claims;
+- `get`, `list`, `create` and `delete` on persistent volume claims.
+
 
 The registry secret needs no rule, because Kubernetes mounts it into the task pod as a workspace.
 
@@ -83,7 +84,7 @@ The test task boots a VM from the new image and checks it, the automated version
 - `boot-and-validate` creates a VM, waits for the VMI to be ready (300 seconds), waits up to 30 tries of 10 seconds for the `AgentConnected` condition to be `True`, and prints `status.guestOSInfo.id`. It exits with an error if the agent does not connect. It prints a warning if the guest OS information is empty.
 - `cleanup-test` deletes the test VM and the test data volume.
 
-Before the first run, set two values for your cluster. Find the route host with `oc get route cdi-uploadproxy -n openshift-cnv -o jsonpath='{.spec.host}'` and set the pipeline parameter `uploadproxy-url` to `https://` followed by that host. Then create the ConfigMap from the cluster's ingress certificate authority bundle, which signs the route certificate:
+Before the first run, set two values for your cluster. Find the route host with `oc get route cdi-uploadproxy -n openshift-cnv -o jsonpath='{.spec.host}'` and set the default of the pipeline parameter `uploadproxy-url` in `pipeline.yaml` to `https://` followed by that host, so that manual, scheduled and Git-triggered runs all use it. Then create the ConfigMap from the cluster's ingress certificate authority bundle, which signs the route certificate:
 
 ```bash
 oc get configmap default-ingress-cert -n openshift-config-managed \
@@ -121,11 +122,12 @@ oc apply -f pipeline.yaml
 
 ## Step 7: Run the pipeline by hand
 
-Start a run with `tkn` and pass the parameters and workspaces.
+Start a run with `tkn` and pass the parameters and workspaces. The option `-s pipeline-sa` runs it with the service account from step 1.
 
 ```bash
 tkn pipeline start golden-image-ubuntu \
   -n golden-images \
+  -s pipeline-sa \
   -p image-name=ubuntu-2404-golden \
   -p source-image-url="https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img" \
   -p registry-url="registry.example.com/golden/ubuntu-2404" \
@@ -149,7 +151,7 @@ A CronJob can start the pipeline on a schedule, the equivalent of patching the g
 
 ## Step 9: Start the pipeline on a Git push
 
-If your Packer templates or provisioner scripts are in a Git repository, Tekton Triggers can start a build on each push to `main`. Apply [git-trigger.yaml](#f-manifests-guides-pipeline-git-trigger-yaml). It has four objects:
+If your Packer templates or provisioner scripts are in a Git repository, Tekton Triggers can start a build on each push to `main`. Apply [git-trigger.yaml](#f-manifests-guides-pipeline-git-trigger-yaml). It has three objects:
 
 - The `EventListener` `golden-image-listener` receives GitHub `push` events. Its GitHub interceptor reads the secret `github-webhook-secret`, key `token`, and rejects any request whose signature does not match it. A CEL filter, `body.ref == 'refs/heads/main'`, passes only pushes to `main`.
 - The `TriggerBinding` `golden-image-binding` reads the pushed commit (`body.after`) into the parameter `git-revision`.

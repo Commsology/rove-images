@@ -46,7 +46,8 @@ source "qemu" "windows-2022" {
 
   # Use a floppy for the answer file (more reliable for Windows)
   floppy_files = [
-    "answer_files/autounattend.xml"
+    "answer_files/autounattend.xml",
+    "scripts/enable-winrm.ps1"
   ]
 
   shutdown_command  = "shutdown /s /t 10 /f /d p:4:1 /c \"Packer build complete\""

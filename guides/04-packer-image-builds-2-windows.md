@@ -10,9 +10,11 @@ This is part 2 of 2. [Part 1](04-packer-image-builds.md) builds a Linux image an
 
 Windows golden images need an ISO install, because Microsoft publishes no cloud image. Packer handles the whole cycle: it mounts the ISO, injects drivers, runs the unattended installer, runs the post-install scripts and runs sysprep.
 
-![Packer on a Linux build machine boots a temporary QEMU VM with the Windows Server 2022 ISO, the VirtIO driver ISO and an Autounattend.xml floppy, connects over WinRM to run five PowerShell scripts, and writes a sysprepped win2022-golden.qcow2.](images/04-packer-image-builds-2-windows.drawio.svg)
+![Packer on a Linux build machine boots a temporary QEMU VM with the Windows Server 2022 ISO, the VirtIO driver ISO and an Autounattend.xml floppy, connects over WinRM to run four PowerShell scripts, and writes a sysprepped win2022-golden.qcow2.](images/04-packer-image-builds-2-windows.drawio.svg)
 
-The diagram shows the build. Callout 1 is the build machine with Packer and QEMU. Callout 2 is the Windows ISO and VirtIO ISO and the autounattend.xml floppy that are attached to the temporary QEMU VM (steps 1 to 3). Callout 3 is the Windows Server 2022 VM, which Packer reaches over WinRM to run five PowerShell scripts (step 4). Callout 4 is the sealed qcow2 that the build writes (step 5). Bold labels are created on this page. Download the editable diagram from [images/04-packer-image-builds-2-windows.drawio.svg](images/04-packer-image-builds-2-windows.drawio.svg).
+The diagram shows the build. Callout 1 is the build machine with Packer and QEMU. Callout 2 is the Windows ISO and VirtIO ISO and the autounattend.xml floppy that are attached to the temporary QEMU VM (steps 1 to 3). Callout 3 is the Windows Server 2022 VM, which Packer reaches over WinRM to run four PowerShell scripts (step 4). Callout 4 is the sealed qcow2 that the build writes (step 5). Bold labels are created on this page. Download the editable diagram from [images/04-packer-image-builds-2-windows.drawio.svg](images/04-packer-image-builds-2-windows.drawio.svg).
+
+**Not proven:** these files have not been run as printed here. Reading them shows at least three likely faults that are not yet fixed: the answer file creates an EFI partition while the temporary QEMU VM is not set to boot with EFI firmware; it does not accept the licence terms or name the Windows edition to install; and the `-drive` entries in `qemuargs` replace the drives that Packer adds itself, including the target disk and the Windows ISO. Expect to correct the files before a build completes. The [Tekton pipeline pages](../tutorials/windows/windows-image-pipeline.md) are another way to build the same image.
 
 ## Before you begin
 
@@ -62,7 +64,7 @@ The template [windows-2022.pkr.hcl](#f-manifests-guides-packer-windows-2022-wind
 - `windows_iso_path` and `virtio_iso_path` are variables for the two ISO files. `iso_checksum = "none"` skips the checksum.
 - `disk_size = "60G"`, `memory = 8192` and `cpus = 4` size the temporary VM and its disk. `format = "qcow2"` sets the output.
 - `communicator = "winrm"` with `winrm_username`, `winrm_timeout = "60m"` and `winrm_use_ssl = false` make Packer wait up to 60 minutes for WinRM to come up on plain HTTP.
-- `qemuargs` mounts the VirtIO ISO as a second CD-ROM. `floppy_files` puts `autounattend.xml` on a floppy, which is more reliable for Windows.
+- `qemuargs` mounts the VirtIO ISO as a second CD-ROM. `floppy_files` puts `autounattend.xml` and `enable-winrm.ps1` on a floppy, drive `A:`, where Windows Setup reads the answer file and the first logon runs the script.
 - `shutdown_command` runs `shutdown /s`, with a 30 minute `shutdown_timeout`.
 - The `build` block runs four PowerShell scripts in order: `install-virtio-ga.ps1`, `configure-base.ps1`, `install-updates.ps1`, `seal.ps1`.
 
@@ -168,7 +170,8 @@ source "qemu" "windows-2022" {
 
   # Use a floppy for the answer file (more reliable for Windows)
   floppy_files = [
-    "answer_files/autounattend.xml"
+    "answer_files/autounattend.xml",
+    "scripts/enable-winrm.ps1"
   ]
 
   shutdown_command  = "shutdown /s /t 10 /f /d p:4:1 /c \"Packer build complete\""
@@ -203,9 +206,9 @@ Save as `windows-2022/answer_files/autounattend.xml`. In the repository it is `m
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
-<unattend xmlns="urn:schemas-microsoft-com:unattend">
+<unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
   <settings pass="windowsPE">
-    <component name="Microsoft-Windows-International-Core-WinPE">
+    <component name="Microsoft-Windows-International-Core-WinPE" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <SetupUILanguage>
         <UILanguage>en-US</UILanguage>
       </SetupUILanguage>
@@ -214,7 +217,18 @@ Save as `windows-2022/answer_files/autounattend.xml`. In the repository it is `m
       <UILanguage>en-US</UILanguage>
       <UserLocale>en-US</UserLocale>
     </component>
-    <component name="Microsoft-Windows-Setup">
+    <component name="Microsoft-Windows-PnpCustomizationsWinPE" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+      <!-- Load VirtIO storage driver from the driver CD -->
+      <DriverPaths>
+        <PathAndCredentials wcm:action="add" wcm:keyValue="1">
+          <Path>E:\viostor\2k22\amd64</Path>
+        </PathAndCredentials>
+        <PathAndCredentials wcm:action="add" wcm:keyValue="2">
+          <Path>E:\NetKVM\2k22\amd64</Path>
+        </PathAndCredentials>
+      </DriverPaths>
+    </component>
+    <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <DiskConfiguration>
         <Disk wcm:action="add">
           <CreatePartitions>
@@ -256,25 +270,16 @@ Save as `windows-2022/answer_files/autounattend.xml`. In the repository it is `m
           </InstallTo>
         </OSImage>
       </ImageInstall>
-      <!-- Load VirtIO storage driver from the driver CD -->
-      <DriverPaths>
-        <PathAndCredentials wcm:action="add" wcm:keyValue="1">
-          <Path>E:\viostor\2k22\amd64</Path>
-        </PathAndCredentials>
-        <PathAndCredentials wcm:action="add" wcm:keyValue="2">
-          <Path>E:\NetKVM\2k22\amd64</Path>
-        </PathAndCredentials>
-      </DriverPaths>
     </component>
   </settings>
   <settings pass="specialize">
-    <component name="Microsoft-Windows-Shell-Setup">
+    <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <ComputerName>*</ComputerName>
       <TimeZone>UTC</TimeZone>
     </component>
   </settings>
   <settings pass="oobeSystem">
-    <component name="Microsoft-Windows-Shell-Setup">
+    <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <OOBE>
         <HideEULAPage>true</HideEULAPage>
         <HideLocalAccountScreen>true</HideLocalAccountScreen>

@@ -56,7 +56,7 @@ The pipeline has two modes. In semi-automated mode, the pipeline pauses after it
 | Task | What it does |
 |---|---|
 | `upload-windows-iso`, `upload-virtio-iso`, `create-root-disk` | Run in parallel. Create the DataVolumes for the two ISOs and for a blank root disk. The ISO tasks skip the download when the DataVolume already exists and is `Ready`, so the ISOs are cached between runs |
-| `create-installer-vm` | Creates the VM `windows-installer`. It boots the Windows ISO first, with the VirtIO ISO, the root disk and the answer file as further devices | |
+| `create-installer-vm` | Creates the VM `windows-installer`. It boots the Windows ISO first, with the VirtIO ISO, the root disk and the answer file as further devices |
 | `wait-for-vm-shutdown` | Polls until the VM has shut down after the install and Sysprep. Its timeout is 4 hours |
 | `clone-to-catalog` | Clones the root disk to the catalog namespace and creates or updates a DataSource |
 | `cleanup` | Deletes the installer VM and the root disk. The ISO DataVolumes stay for future runs |
@@ -171,7 +171,7 @@ Follow [step 5 of the manual tutorial](windows-image-manual.md#step-5-install-wi
 Check that the golden image exists in the catalog namespace.
 
 ```bash
-oc get dv -n openshift-virtualization-os-images | grep windows
+oc get dv -n openshift-virtualization-os-images | grep win2k22
 ```
 
 The list shows `win2k22`. The name `win2k22` matches the DataSource that the SSP operator manages in `openshift-virtualization-os-images`, so the image appears in **Virtualization > Catalog** in the console. A custom name appears in the catalog only with a DataSource of the same name. The `clone-to-catalog` task creates one, and the SSP operator does not manage a custom name.
@@ -180,7 +180,7 @@ The list shows `win2k22`. The name `win2k22` matches the DataSource that the SSP
 
 - **Component attributes.** Every `<component>` element in the answer file needs `publicKeyToken="31bf3856ad364e35"` and `versionScope="nonSxS"`. Without them Windows Setup rejects the file as invalid.
 - **Driver component.** The VirtIO driver paths must be under `Microsoft-Windows-PnpCustomizationsWinPE`, not `Microsoft-Windows-Setup`. In the wrong component Setup fails with "component or setting does not exist".
-- **Drive letters.** The answer file scans D: through F: for the VirtIO drivers and guest tools.  If your disk layout differs a lot, connect through VNC to read the real drive letters and update the XML.
+- **Drive letters.** The answer file scans D: through F: for the VirtIO drivers and guest tools. If your disk layout differs a lot, connect through VNC to read the real drive letters and update the XML.
 - **Image index.** The answer file uses `/IMAGE/INDEX` with the value `2`, which selects Standard with Desktop Experience. It works for retail and evaluation ISOs. The usual indexes are 1 Standard Core, 2 Standard Desktop, 3 Datacenter Core and 4 Datacenter Desktop. Check an ISO with `dism /Get-ImageInfo /ImageFile:D:\sources\install.wim` from a WinPE shell.
 - **Run strategy.** The VM uses `runStrategy: RerunOnFailure`. With `running: true`, KubeVirt restarts the VM after Sysprep shuts it down, and the pipeline never sees the shutdown. With `RerunOnFailure` a clean shutdown ends the VMI at `Succeeded`, KubeVirt then deletes the VMI, and the VM status is `Stopped`. The `wait-for-vm-shutdown` task accepts both `Succeeded` and a missing VMI with a `Stopped` VM.
 - **Timeout.** The 4 hour timeout on `wait-for-vm-shutdown` covers an unattended install. Windows updates take an unpredictable time, so raise the timeout if the answer file includes an update step.

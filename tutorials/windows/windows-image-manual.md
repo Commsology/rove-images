@@ -199,7 +199,7 @@ oc get virtualmachineclusterpreferences
 Check from the command line, then from the console.
 
 ```bash
-oc get datavolumes -n openshift-virtualization-os-images | grep windows
+oc get datavolumes -n openshift-virtualization-os-images | grep win2k22
 ```
 
 The list shows `win2k22` with the status `Succeeded`. This page creates only the DataVolume. The pipeline tutorials also create a DataSource of the same name. Check whether your cluster has one:

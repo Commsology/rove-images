@@ -151,10 +151,10 @@ Name each build so that you can trace it. These tag patterns apply to registry i
 ```text
 registry.example.com/golden/<os>:<YYYY.MM.DD>      # dated build
 registry.example.com/golden/<os>:latest            # most recent
-registry.example.com/golden/<os>:<short-id>        # one build; the pipeline in part 5 uses a random id
+registry.example.com/golden/<os>:<short-id>        # one build; the pipeline uses a random id
 ```
 
-Use the short Git SHA of your templates as `<short-id>` if you want the tag to trace to source. Set it yourself, because the pipeline in part 5 does not.
+Use the short Git SHA of your templates as `<short-id>` if you want the tag to trace to source. Set it yourself, because the [build pipeline](05-pipeline-image-builds.md) does not.
 
 A `DataImportCron` pointed at the `:latest` tag picks up each new Packer build.
 
