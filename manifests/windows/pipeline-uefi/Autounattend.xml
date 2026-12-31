@@ -14,9 +14,6 @@
       <UserLocale>en-US</UserLocale>
     </component>
 
-    <!-- VirtIO drivers must be under PnpCustomizationsWinPE, not Microsoft-Windows-Setup.
-         Scan D: through F: because the drive letter varies with the number of CDROMs attached.
-         EFI and MSR partitions do not receive drive letters, so CDROM letters are unchanged. -->
     <component name="Microsoft-Windows-PnpCustomizationsWinPE" processorArchitecture="amd64"
                publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS"
                xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"
@@ -61,19 +58,16 @@
           <DiskID>0</DiskID>
           <WillWipeDisk>true</WillWipeDisk>
           <CreatePartitions>
-            <!-- EFI System Partition: FAT32, holds the UEFI bootloader -->
             <CreatePartition wcm:action="add">
               <Order>1</Order>
               <Size>500</Size>
               <Type>EFI</Type>
             </CreatePartition>
-            <!-- Microsoft Reserved Partition: required for GPT disks -->
             <CreatePartition wcm:action="add">
               <Order>2</Order>
               <Size>16</Size>
               <Type>MSR</Type>
             </CreatePartition>
-            <!-- Windows partition: fills remaining disk -->
             <CreatePartition wcm:action="add">
               <Order>3</Order>
               <Extend>true</Extend>
@@ -87,7 +81,6 @@
               <Format>FAT32</Format>
               <Label>EFI</Label>
             </ModifyPartition>
-            <!-- MSR partition (PartitionID 2) cannot be formatted or assigned a letter -->
             <ModifyPartition wcm:action="add">
               <Order>2</Order>
               <PartitionID>3</PartitionID>

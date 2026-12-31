@@ -14,8 +14,6 @@
       <UserLocale>en-US</UserLocale>
     </component>
 
-    <!-- VirtIO drivers must be under PnpCustomizationsWinPE, not Microsoft-Windows-Setup.
-         Scan D: through F: because the drive letter varies with the number of CDROMs attached. -->
     <component name="Microsoft-Windows-PnpCustomizationsWinPE" processorArchitecture="amd64"
                publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS"
                xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"

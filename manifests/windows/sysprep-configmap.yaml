@@ -50,7 +50,7 @@ data:
           </OOBE>
           <UserAccounts>
             <AdministratorPassword>
-              <Value><!-- Set via sealed secret or runtime injection --></Value>
+              <Value></Value>
               <PlainText>false</PlainText>
             </AdministratorPassword>
           </UserAccounts>
